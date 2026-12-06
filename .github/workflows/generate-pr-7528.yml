@@ -1,0 +1,65 @@
+name: Generate PR Description (#7528)
+
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+    branches-ignore:
+      - gh-pages
+  workflow_dispatch:
+    inputs:
+      demo_video_url:
+        description: "Optional demo video URL to embed in the generated PR body"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  generate-pr-body:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout branch
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Generate PR description
+        id: pr_body
+        env:
+          ISSUE_NUMBER: "7528"
+          UPSTREAM_REPO: "coollabsio/coolify"
+          DEMO_VIDEO_URL: "${{ inputs.demo_video_url }}"
+        run: |
+          chmod +x scripts/generate-pr-7528.sh
+          ./scripts/generate-pr-7528.sh > /tmp/pr_body.md
+          cat /tmp/pr_body.md
+          {
+            echo "body<<PR_EOF"
+            cat /tmp/pr_body.md
+            echo "PR_EOF"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Write generated body to GitHub Actions summary
+        run: |
+          cat /tmp/pr_body.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Update PR body on pull_request events
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          REPO_FULL_NAME: ${{ github.repository }}
+        run: |
+          BODY_FILE="/tmp/pr_body.md"
+          if command -v gh >/dev/null 2>&1; then
+            gh pr edit "$PR_NUMBER" --repo "$REPO_FULL_NAME" --body-file "$BODY_FILE"
+          else
+            jq -Rs --arg body "$(cat "$BODY_FILE")" '{body: $body}' \
+              | curl -fsSL -X PATCH \
+                  -H "Authorization: Bearer ${GH_TOKEN}" \
+                  -H "Accept: application/vnd.github+json" \
+                  -d @- \
+                  "https://api.github.com/repos/${REPO_FULL_NAME}/pulls/${PR_NUMBER}"
+          fi
