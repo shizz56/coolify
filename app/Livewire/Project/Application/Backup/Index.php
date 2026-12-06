@@ -3,7 +3,9 @@
 namespace App\Livewire\Project\Application\Backup;
 
 use App\Models\Application;
+use App\Models\ScheduledDatabaseBackup;
 use App\Models\ScheduledVolumeBackup;
+use App\Models\ServiceDatabase;
 use App\Traits\ListensToTeamChannel;
 use Illuminate\Contracts\View\View;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
@@ -45,7 +47,22 @@ class Index extends Component
             ->latest()
             ->get();
 
-        return view('livewire.project.application.backup.index', ['backups' => $backups]);
+        $databaseIds = $this->application->databases()->pluck('id');
+        $databaseBackups = $databaseIds->isEmpty()
+            ? collect()
+            : ScheduledDatabaseBackup::query()
+                ->with(['database', 'latestExecution', 's3', 's3Storages'])
+                ->withCount('executions')
+                ->where('database_type', ServiceDatabase::class)
+                ->whereIn('database_id', $databaseIds)
+                ->latest()
+                ->get();
+
+        return view('livewire.project.application.backup.index', [
+            'backups' => $backups,
+            'databaseBackups' => $databaseBackups,
+            'serviceDatabases' => $this->application->databases()->get(),
+        ]);
     }
 
     private function findApplication(): Application

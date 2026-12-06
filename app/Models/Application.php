@@ -3665,4 +3665,9 @@ class Application extends BaseModel
             ->filter(fn ($server): bool => $server instanceof Server)
             ->first(fn (Server $server): bool => (int) $server->id === (int) $deployment->server_id);
     }
+
+    public function databases()
+    {
+        return $this->hasMany(ServiceDatabase::class);
+    }
 }

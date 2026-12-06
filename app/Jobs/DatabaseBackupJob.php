@@ -151,7 +151,9 @@ class DatabaseBackupJob implements ShouldBeEncrypted, ShouldQueue
             }
             if (data_get($this->backup, 'database_type') === ServiceDatabase::class) {
                 $this->database = data_get($this->backup, 'database');
-                $this->server = $this->database->service->server;
+                $this->server = $this->database->service
+                    ? $this->database->service->server
+                    : $this->database->application?->destination?->server;
             } else {
                 $this->database = data_get($this->backup, 'database');
                 // The coolify-db container always runs on the Coolify host, whatever its destination row says.
@@ -184,8 +186,9 @@ class DatabaseBackupJob implements ShouldBeEncrypted, ShouldQueue
             }
             if (data_get($this->backup, 'database_type') === ServiceDatabase::class) {
                 $databaseType = $this->database->databaseType();
-                $serviceUuid = $this->database->service->uuid;
-                $serviceName = str($this->database->service->name)->slug();
+                $parentResource = $this->database->service ?? $this->database->application;
+                $serviceUuid = $parentResource->uuid;
+                $serviceName = str($parentResource->name)->slug();
                 $this->container_name = "{$this->database->name}-$serviceUuid";
                 if (! ValidationPatterns::isValidContainerName($this->container_name)) {
                     throw new \Exception('Invalid database container name.');
@@ -1020,7 +1023,8 @@ class DatabaseBackupJob implements ShouldBeEncrypted, ShouldQueue
             $endpoint = $s3->endpoint;
             $s3->testConnection(shouldSave: true);
             if (data_get($this->backup, 'database_type') === ServiceDatabase::class) {
-                $network = $this->database->service->destination->network;
+                $parentResource = $this->database->service ?? $this->database->application;
+                $network = $parentResource->destination->network;
             } else {
                 $network = $this->database->destination->network;
             }
@@ -1198,7 +1202,7 @@ class DatabaseBackupJob implements ShouldBeEncrypted, ShouldQueue
 
         return $liveOperation
             || ResourceStartActivity::latestRunning($uuid) !== null
-            || ($this->database instanceof ServiceDatabase && ResourceStartActivity::latestRunning($this->database->service->uuid) !== null);
+            || ($this->database instanceof ServiceDatabase && ResourceStartActivity::latestRunning(($this->database->service ?? $this->database->application)->uuid) !== null);
     }
 
     /**
