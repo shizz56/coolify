@@ -1,0 +1,43 @@
+# documentation: https://docker-mailserver.github.io/docker-mailserver/latest/
+# slogan: Production-ready fullstack but simple mail server (SMTP, IMAP, LDAP, Antispam, Antivirus)
+# category: Mail
+# tags: mail,email,smtp,imap,postfix,dovecot,dkim,spf,dmarc,mailserver
+# logo: svgs/docker-mailserver.svg
+
+services:
+  mailserver:
+    image: ghcr.io/docker-mailserver/docker-mailserver:15.1.0
+    hostname: ${SERVICE_FQDN_MAILSERVER}
+    environment:
+      - SERVICE_FQDN_MAILSERVER
+      - OVERRIDE_HOSTNAME=${SERVICE_FQDN_MAILSERVER}
+      - ONE_DIR=1
+      - ENABLE_SPAMASSASSIN=${ENABLE_SPAMASSASSIN:-1}
+      - ENABLE_CLAMAV=${ENABLE_CLAMAV:-0} - ENABLE_FAIL2BAN=${ENABLE_FAIL2BAN:-1}
+      - ENABLE_POSTGREY=${ENABLE_POSTGREY:-0} - ENABLE_MANAGESIEVE=${ENABLE_MANAGESIEVE:-1}
+      - ENABLE_SASLAUTHD=${ENABLE_SASLAUTHD:-0} - SSL_TYPE=${SSL_TYPE:-letsencrypt}
+      - PERMIT_DOCKER=${PERMIT_DOCKER:-none}
+      - SPOOF_PROTECTION=${SPOOF_PROTECTION:-1}
+      - ENABLE_SRS=${ENABLE_SRS:-0} - TZ=${TZ:-Etc/UTC}
+    ports:
+      - '25:25'
+      - '143:143'
+      - '465:465'
+      - '587:587'
+      - '993:993'
+      - '4190:4190'
+    volumes:
+      - mailserver-data:/var/mail
+      - mailserver-state:/var/mail-state
+      - mailserver-logs:/var/log/mail
+      - mailserver-config:/tmp/docker-mailserver
+      - mailserver-certs:/etc/letsencrypt
+      - /etc/localtime:/etc/localtime:ro
+    cap_add:
+      - NET_ADMIN
+    healthcheck:
+      test: ["CMD-SHELL", "ss --listening --tcp | grep -P ':(smtp|submission|submissions|imap|imaps)\\b' || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
