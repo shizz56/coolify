@@ -71,6 +71,24 @@
                 current-route="project.application.backup.index" />
 
             <div class="application-settings-form flex min-w-0 flex-col gap-6">
+            @if ($application->build_pack === 'dockercompose' && ($composeDatabases ?? collect())->isNotEmpty())
+                <x-application.settings-section title="Detected compose databases"
+                    helper="Database services detected in this Docker Compose application.">
+                    <div class="divide-y divide-neutral-200 dark:divide-white/[0.07]">
+                        @foreach ($composeDatabases as $dbService)
+                            <div class="flex items-center justify-between py-2.5 text-sm">
+                                <div>
+                                    <p class="font-medium text-neutral-950 dark:text-fg">{{ $dbService['name'] }}</p>
+                                    <p class="text-xs text-neutral-500 dark:text-fg-dim">
+                                        Image: {{ $dbService['image'] }} · Container: {{ $dbService['container_name'] }}
+                                    </p>
+                                </div>
+                            </div>
+                        @endforeach
+                    </div>
+                </x-application.settings-section>
+            @endif
+
             <x-application.settings-section title="Storage backups"
                 helper="Schedule backups for persistent volumes and directory mounts attached to this application.">
                 @can('update', $application)

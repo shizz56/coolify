@@ -4678,7 +4678,9 @@ function parseDockerComposeFile(Service|Application $resource, bool $isNew = fal
                 }
             }
             data_set($service, 'labels', $serviceLabels->toArray());
-            data_forget($service, 'is_database');
+            if (! ($isDatabase ?? false)) {
+                data_forget($service, 'is_database');
+            }
             if (! data_get($service, 'restart')) {
                 data_set($service, 'restart', RESTART_MODE);
             }

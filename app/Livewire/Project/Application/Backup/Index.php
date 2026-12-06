@@ -45,7 +45,12 @@ class Index extends Component
             ->latest()
             ->get();
 
-        return view('livewire.project.application.backup.index', ['backups' => $backups]);
+        $composeDatabases = $this->application->composeDatabaseServices();
+
+        return view('livewire.project.application.backup.index', [
+            'backups' => $backups,
+            'composeDatabases' => $composeDatabases,
+        ]);
     }
 
     private function findApplication(): Application

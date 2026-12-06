@@ -1793,6 +1793,51 @@ class Application extends BaseModel
         return false;
     }
 
+    /**
+     * Detect database services defined in a dockercompose application.
+     *
+     * @return \Illuminate\Support\Collection<int, array{name: string, image: string, container_name: string}>
+     */
+    public function composeDatabaseServices()
+    {
+        if ($this->build_pack !== 'dockercompose') {
+            return collect();
+        }
+
+        $yamlSource = $this->docker_compose ?: $this->docker_compose_raw;
+        if (blank($yamlSource)) {
+            return collect();
+        }
+
+        try {
+            $parsed = function_exists('parseDockerComposeYaml') ? parseDockerComposeYaml($yamlSource) : [];
+        } catch (\Throwable $e) {
+            return collect();
+        }
+
+        $services = data_get($parsed, 'services', []);
+        if (! is_array($services)) {
+            return collect();
+        }
+
+        return collect($services)->map(function ($config, $name) {
+            $image = is_array($config) ? data_get_str($config, 'image') : null;
+            $isDb = function_exists('isDatabaseImage')
+                ? isDatabaseImage($image, is_array($config) ? $config : null)
+                : false;
+
+            if (! $isDb || blank($image)) {
+                return null;
+            }
+
+            return [
+                'name' => (string) $name,
+                'image' => (string) $image,
+                'container_name' => $name.'-'.$this->uuid,
+            ];
+        })->filter()->values();
+    }
+
     public function git_based(): bool
     {
         if ($this->dockerfile) {
